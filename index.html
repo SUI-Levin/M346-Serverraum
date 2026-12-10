@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serverraum M346</title>
+<meta name="claude:search" content="Ein Lernspiel zum Kapitel Nextcloud aus Modul 346: systemd, LAMP-Stack, TLS und Nextcloud. Man wählt im gezeichneten Serverschrank eine Station und beantwortet Multiple-Choice-, Reihenfolge-, Zuordnungs- und Befehlsfragen mit Erklärungen. Quiz im Stil eines Server-Racks mit LEDs, Herzen, Punkten und Sternen, plus Prüfungsmodus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: verspielt, aber sachlich – ein Lernspiel für die Prüfung
+   IDEA: ein Serverschrank, dessen Einschübe man einen nach dem anderen "hochfährt"
+   PICTURE: gezeichnetes 19"-Rack mit 8 Einschüben, LEDs leuchten bei Erfolg
+   COLOUR+TYPE: Petrol-Grund, Mint für Erfolg, Tomate als Akzent; Space Grotesk + Inter, Code in JetBrains Mono
+   LAYOUT: Rack links, Spielfläche rechts; unter 860px gestapelt */
+:root{color-scheme:light dark;--bg:light-dark(#e6f3ef,#0b252c);--panel:light-dark(#ffffff,#12333c);--ink:light-dark(#0b252c,#e4f4ef);--mut:light-dark(#4b6b70,#9cbcbc);--line:light-dark(#c3ddd6,#24505a);--mint:light-dark(#16946f,#6fdcb7);--tom:#ff6a4d;--rack:light-dark(#20414a,#071a1f);--unit:light-dark(#36606b,#173a43);--code:light-dark(#e3f1ec,#0a2026)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding:24px max(4vw,16px) 8px;max-width:1280px;margin:0 auto}
+.top h1{font-size:clamp(30px,4.5vw,46px)}
+.top p{margin:6px 0 0;color:var(--mut);max-width:60ch}
+.score{display:flex;gap:18px;font-family:"Space Grotesk",sans-serif}
+.score div{text-align:right}.score b{display:block;font-size:28px;line-height:1}.score span{font-size:13px;color:var(--mut)}
+.wrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px;padding:16px max(4vw,16px) 40px;max-width:1280px;margin:0 auto;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <div>
+    <h1>Serverraum M346</h1>
+    <p>Fahr alle acht Einschübe des Racks hoch. Jeder Einschub ist ein Unterkapitel aus dem Kapitel Nextcloud.</p>
+  </div>
+  <div class="score">
+    <div><b id="sPts">0</b><span>Punkte</span></div>
+    <div><b id="sStars">0/24</b><span>Sterne</span></div>
+  </div>
+</header>
+
+<style>
+.rackbox{background:var(--rack);border-radius:18px;padding:16px 14px;box-shadow:0 18px 40px -18px #0008}
+.rackbox svg{display:block;width:100%;height:auto}
+.unit{cursor:pointer}.unit:focus{outline:none}.unit:focus-visible .face{stroke:var(--tom);stroke-width:3}
+.unit:hover .face{filter:brightness(1.15)}
+.led{transition:fill .4s}
+.exam{margin-top:14px;width:100%;background:var(--tom);color:#fff;border:0;font-weight:600;padding:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:#b8d4d2;font-size:13px;margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+</style>
+<main class="wrap">
+<section aria-label="Serverschrank">
+  <div class="rackbox">
+    <svg id="rack" viewBox="0 0 360 560" role="list" aria-label="Stationen"></svg>
+    <div class="legend"><span><i style="background:#3d5a60"></i>offen</span><span><i style="background:#ffb84d"></i>begonnen</span><span><i style="background:#6fdcb7"></i>bestanden</span></div>
+    <button class="exam" id="examBtn">Prüfungsmodus: 15 gemischte Fragen</button>
+  </div>
+</section>
+
+<style>
+.play{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,32px);min-height:520px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.bar h2{font-size:24px}
+.hearts{font-size:22px;letter-spacing:2px;color:var(--tom)}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:20px}
+.dots i{width:22px;height:6px;border-radius:3px;background:var(--line)}
+.dots i.ok{background:var(--mint)}.dots i.bad{background:var(--tom)}.dots i.now{background:var(--ink)}
+.kind{font-size:13px;color:var(--mut);margin-bottom:6px}
+.q{font-size:clamp(19px,2.2vw,22px);font-weight:600;margin:0 0 18px;line-height:1.35}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;background:transparent;color:var(--ink);border:2px solid var(--line);padding:10px 14px;transition:border-color .15s,background .15s}
+.opt:hover:not(:disabled){border-color:var(--mint)}
+.opt.sel{border-color:var(--ink);background:var(--code)}
+.opt.right{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 18%,transparent)}
+.opt.wrong{border-color:var(--tom);background:color-mix(in srgb,var(--tom) 16%,transparent)}
+.opt:disabled{cursor:default}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:520px){.cols{grid-template-columns:minmax(0,1fr)}}
+.lbl{font-size:13px;color:var(--mut);margin:4px 0}
+.seq .opt b{display:inline-block;width:24px;color:var(--mint)}
+.pair small{display:block;color:var(--mint);font-size:14px;margin-top:2px}
+.typ{display:flex;gap:10px;flex-wrap:wrap}
+.typ input{flex:1 1 260px;font:16px "JetBrains Mono",monospace;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--code);color:var(--ink);min-height:44px}
+.act{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.go{background:var(--ink);color:var(--bg);border:0;padding:10px 22px;font-weight:600}
+.go:disabled{opacity:.35;cursor:default}
+.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);padding:8px 16px}
+.fb{margin-top:18px;padding:14px 16px;border-radius:12px;border-left:5px solid var(--mint);background:var(--code)}
+.fb.no{border-color:var(--tom)}.fb h3{font-size:18px;margin-bottom:4px}
+.fb p{margin:4px 0 0}
+.intro h2{font-size:clamp(26px,3vw,34px);margin-bottom:10px}
+.intro ul{padding-left:20px}
+.res{text-align:center;padding-top:20px}
+.res .big{font:700 64px/1 "Space Grotesk",sans-serif;color:var(--tom);letter-spacing:6px}
+.res .act{justify-content:center}
+.pop{animation:pop .35s ease}@keyframes pop{0%{transform:scale(.97);opacity:.4}100%{transform:none;opacity:1}}
+</style>
+<section class="play" id="play" aria-live="polite"></section>
+</main>
+
+<script>
+{
+const C = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+                  .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+const LEVELS = [
+{id:'sd1', name:'systemd: Grundlagen', short:'systemd · Theorie', qs:[
+ {t:'mc', q:'Welcher Prozess hat auf einem Linux-System immer die PID 1?', o:['Das Init-System (bei Debian: systemd)','Der Kernel','Der Bootloader','Die Shell bash'], a:0, e:'Der Kernel startet als ersten Prozess das Init-System. Dieses hat immer die PID 1, bei modernen Distributionen ist das systemd.'},
+ {t:'order', q:'Bring den Systemstart in die richtige Reihenfolge.', items:['BIOS / UEFI','Hardware-Initialisierung','Bootloader','Kernel lädt die Treiber','systemd startet als PID 1'], e:'Firmware → Hardware → Bootloader (über MBR oder EFI-Partition) → Kernel → Init-System.'},
+ {t:'mc', q:'Was ist ein typischer Nachteil von SysVinit?', o:['Services werden nacheinander gestartet','Es gibt keine Runlevels','Alles startet gleichzeitig','Es braucht keine Skripte'], a:0, e:'SysVinit (1983) startet Services sequenziell mit Shell-Skripten. Das ist langsam, fehleranfällig und hat kein einheitliches Logging.'},
+ {t:'match', q:'Was ersetzt systemd? Ordne die alte Welt der neuen zu.', pairs:[['Runlevel 3','multi-user.target'],['Runlevel 5','graphical.target'],['Shell-Skripte','Unit-Dateien'],['verstreute Logdateien','Journal (journalctl)']], e:'systemd ersetzt Runlevels durch Targets, Skripte durch Unit-Dateien und bietet ein zentrales Journal.'},
+ {t:'mc', q:'Wofür steht der Name «systemd»?', o:['System Daemon','System Directory','System Device','Systemdienst-Datenbank'], a:0, e:'Ein Daemon ist ein Hintergrundprozess. systemd ist der «System Daemon».'},
+ {t:'mc', q:'Was heisst «Ein Service startet erst nach seinen Abhängigkeiten»?', o:['Alles, was er braucht, wird zuerst gestartet, auch indirekte Abhängigkeiten','Services ohne Abhängigkeiten starten nie','Alle Services starten alphabetisch nacheinander','Nur direkte Abhängigkeiten werden berücksichtigt'], a:0, e:'Beispiel: Nextcloud → MariaDB → Netzwerk. systemd startet die ganze Kette in der richtigen Reihenfolge. Was unabhängig ist, startet parallel.'},
+ {t:'match', q:'Services können auch ereignisgesteuert starten. Ordne zu.', pairs:[['Socket','Jemand verbindet sich auf einen Port'],['Path','Eine Datei oder ein Ordner ändert sich'],['Timer','Eine bestimmte Uhrzeit ist erreicht']], e:'Bei Socket-Aktivierung hält systemd den Port offen und startet den Service erst bei der ersten Verbindung.'}
+]},
+{id:'sd2', name:'systemd: Übung', short:'systemd · Übung', qs:[
+ {t:'match', q:'Ordne die Abschnitte einer Unit-Datei ihrem Inhalt zu.', pairs:[['[Unit]','Beschreibung und Abhängigkeiten'],['[Service]','Welches Programm wie gestartet wird'],['[Install]','Zu welchem Target der Service beim Booten gehört']], e:'Beispiele: `After=network.target` in [Unit], `ExecStart=` in [Service], `WantedBy=multi-user.target` in [Install].'},
+ {t:'mc', q:'Wo legst du eigene Unit-Dateien ab?', o:['`/etc/systemd/system/`','`/usr/local/bin/`','`/var/www/`','`/home/user/.config/`'], a:0, e:'Eigene Units gehören nach `/etc/systemd/system/`. In `/usr/local/bin/` liegt das Programm selbst.'},
+ {t:'mc', q:'Was bewirkt `Restart=always`?', o:['systemd startet das Programm nach jedem Beenden automatisch neu','Der Server startet jede Nacht neu','Der Service startet beim Booten','Das Programm kann nie gestoppt werden'], a:0, e:'Nach einem Absturz oder `kill` wird der Prozess neu gestartet. Nur `systemctl stop` stoppt ihn dauerhaft.'},
+ {t:'type', q:'Du hast eine Unit-Datei geändert. Mit welchem Befehl liest systemd sie neu ein?', acc:['systemctl daemon-reload'], hint:'systemctl …', e:'`sudo systemctl daemon-reload`, danach den Service mit `restart` neu starten.'},
+ {t:'type', q:'Aktiviere den Service pingpong für den Bootvorgang und starte ihn sofort, mit einem einzigen Befehl.', acc:['systemctl enable --now pingpong'], hint:'systemctl enable …', e:'`sudo systemctl enable --now pingpong`: `enable` richtet den Autostart ein, `--now` startet sofort.'},
+ {t:'type', q:'Zeige die Logs des Services pingpong live an.', acc:['journalctl -u pingpong -f','journalctl -f -u pingpong','journalctl -fu pingpong'], hint:'journalctl …', e:'`journalctl -u pingpong -f`: `-u` filtert nach der Unit, `-f` folgt neuen Einträgen live.'},
+ {t:'mc', q:'Wozu setzt man `User=pingpong` und `Group=pingpong` in der Unit?', o:['Damit der Service nicht als root läuft','Damit sich der Benutzer per SSH anmelden kann','Damit der Service schneller startet','Damit nur pingpong die Logs lesen kann'], a:0, e:'Ohne Angabe läuft der Prozess als root, ein Sicherheitsrisiko. Ein eigener Systembenutzer schränkt die Rechte ein.'},
+ {t:'mc', q:'Warum lagert man die Secrets von RustFS mit `EnvironmentFile=` aus?', o:['Unit-Dateien in /etc/systemd/system sind für alle Benutzer lesbar','Weil systemd keine Variablen kennt','Damit RustFS schneller startet','Weil die Unit sonst zu lang wird'], a:0, e:'Die Datei mit den Schlüsseln bekommt eingeschränkte Rechte und gehört dem rustfs-Benutzer.'}
+]},
+{id:'lamp1', name:'LAMP-Stack: Grundlagen', short:'LAMP · Theorie', qs:[
+ {t:'match', q:'Wofür stehen die Buchstaben von LAMP?', pairs:[['L','Linux – Betriebssystem'],['A','Apache – Webserver'],['M','MySQL / MariaDB – Datenbank'],['P','PHP – Programmiersprache']], e:'Auf diesem Stack läuft später Nextcloud.'},
+ {t:'mc', q:'Warum steht das «M» bei Debian für MariaDB?', o:['Debian liefert den Fork MariaDB statt MySQL aus','MariaDB ist die Windows-Version von MySQL','MySQL läuft nicht auf Linux','MariaDB ist ein Apache-Modul'], a:0, e:'MariaDB ist ein Fork von MySQL. Mehrere Distributionen, darunter Debian, sind gewechselt.'},
+ {t:'match', q:'Wie kann Apache PHP ausführen? Ordne zu.', pairs:[['CGI','Startet für jede Anfrage einen neuen Prozess'],['mod_php','Läuft im Webserver mit dessen Rechten'],['FastCGI','Arbeitet mit lang laufenden Prozessen'],['PHP-FPM','Prozess-Pool mit getrennten Rechten']], e:'PHP-FPM ist eine FastCGI-Umsetzung für PHP und läuft als eigener systemd-Service.'},
+ {t:'mc', q:'Was ist mit dem «DAMPF-Stack» gemeint?', o:['Debian, Apache, MariaDB, PHP-FPM','Docker, Apache, MySQL, Python, Flask','Debian, Ansible, MariaDB, PHP, FTP','Ein Stack nur für Dampfmaschinen-Simulationen'], a:0, e:'Mit Debian und PHP-FPM wird aus LAMP der DAMPF-Stack.'},
+ {t:'match', q:'Unter welcher Lizenz stehen die Komponenten?', pairs:[['Linux-Kernel','GPLv2'],['Apache HTTP Server','Apache License 2.0'],['PHP','PHP License']], e:'Alle Komponenten sind Open Source und kostenlos nutzbar. MySQL/MariaDB steht ebenfalls unter der GPLv2.'},
+ {t:'mc', q:'Wie heisst die Variante des Stacks unter Windows?', o:['WAMP','WLAN','MAMP-Win','WinStack'], a:0, e:'Windows, Apache, MySQL, PHP. XAMP ist die betriebssystemneutrale Bezeichnung.'}
+]},
+{id:'lamp2', name:'LAMP-Stack: Übung', short:'LAMP · Übung', qs:[
+ {t:'mc', q:'Was liegt im Ordner `/etc/apache2/sites-enabled/`?', o:['Nur symbolische Links auf die aktiven Website-Konfigurationen','Alle Website-Konfigurationen, auch deaktivierte','Die HTML-Dateien der Websites','Die Logdateien von Apache'], a:0, e:'Alle Konfigurationen liegen in `sites-available/`. Mit `a2ensite` und `a2dissite` werden die Links gesetzt oder entfernt.'},
+ {t:'order', q:'Eigene Website aktivieren: Bring die Schritte in die richtige Reihenfolge.', items:['`modulbaukasten.conf` erstellen','Datei nach `sites-available/` verschieben','`a2dissite 000-default.conf`','`a2ensite modulbaukasten.conf`','Apache mit `systemctl reload apache2` neu laden'], e:'Erst die Konfiguration bereitlegen, dann umschalten, dann neu laden.'},
+ {t:'type', q:'Wie heisst das Paket des MariaDB-Servers?', acc:['mariadb-server'], hint:'mariadb-…', e:'`sudo apt install -y mariadb-server`, danach `mariadb-secure-installation`.'},
+ {t:'mc', q:'Wozu dient `@localhost` bei `CREATE USER moderator@localhost`?', o:['Der Benutzer kann sich nur vom Server selbst aus anmelden','Der Benutzer bekommt Root-Rechte','Die Datenbank ist im Internet erreichbar','Es ist nur ein Kommentar'], a:0, e:'Ein MariaDB-Benutzer besteht aus Name und Host. PHP läuft auf demselben Server, also reicht localhost.'},
+ {t:'mc', q:'Ist es eine gute Idee, das Passwort mit `-ptopsecret` zu übergeben?', o:['Nein, es landet in der Bash-History und ist in der Prozessliste sichtbar','Ja, so ist es am sichersten','Ja, weil MariaDB es verschlüsselt','Egal, MariaDB ignoriert das Passwort'], a:0, e:'Besser nur `-p` angeben, dann fragt MariaDB das Passwort ab.'},
+ {t:'order', q:'Umstellung von mod_php auf PHP-FPM: richtige Reihenfolge?', items:['`php8.4-fpm` und `libapache2-mod-fcgid` installieren','`a2dismod php8.4`','`a2enconf php8.4-fpm` und `a2enmod proxy_fcgi`','Apache neu laden'], e:'Danach zeigt `info.php` eine andere Server API.'},
+ {t:'mc', q:'Welcher Wert steht nach der Umstellung bei «Server API» in phpinfo()?', o:['FPM/FastCGI','Apache 2.0 Handler','CGI/1.1','Command Line Interface'], a:0, e:'Vorher, mit mod_php, steht dort «Apache 2.0 Handler».'},
+ {t:'mc', q:'Wo erhöhst du `memory_limit` für die Webseiten?', o:['`/etc/php/8.4/fpm/php.ini`, danach php8.4-fpm neu starten','`/etc/php/8.4/cli/php.ini`, danach Apache neu starten','`/etc/apache2/apache2.conf`','In `info.php`'], a:0, e:'Die `cli`-Datei gilt nur für den Befehl `php` im Terminal. In der Übung: von 128M auf 256M.'},
+ {t:'mc', q:'In `modules.php` bleibt der Modulname leer. Warum?', o:['Der Code liest `$m[\'description\']`, die Spalte heisst aber `name`','Die Tabelle ist leer','PHP-FPM läuft nicht','Der Browser blockiert PHP'], a:0, e:'Das ist die eingebaute Falle der Übung. `description` durch `name` ersetzen.'}
+]},
+{id:'tls1', name:'TLS: Grundlagen', short:'TLS · Theorie', qs:[
+ {t:'mc', q:'Wie ordnet der Kurs TLS und HTTPS ein?', o:['TLS verschlüsselt auf Transportebene (Layer 4), HTTPS ist ein Anwendungsprotokoll (Layer 7)','Beide arbeiten auf Layer 2','TLS ist Layer 7, HTTPS Layer 4','TLS ist ein anderes Wort für HTTP'], a:0, e:'HTTPS ist HTTP über TLS. TLS kann auch andere Dienste wie LDAP oder Datenbankverbindungen sichern.'},
+ {t:'mc', q:'Welche Version soll man 2026 laut Kurs verwenden?', o:['TLS 1.3','SSL 3.0','TLS 1.1','TLS 1.2 oder SSL 2'], a:0, e:'SSL gilt als veraltet und unsicher. Der Name lebt in OpenSSL weiter.'},
+ {t:'match', q:'Welches Verfahren übernimmt welche Aufgabe?', pairs:[['Asymmetrische Verschlüsselung','Baut den sicheren Kanal auf'],['Symmetrische Verschlüsselung','Überträgt die eigentlichen Daten effizient'],['Prüfsummen und Signaturen','Weisen die Herkunft nach']], e:'Asymmetrisch ist sicher für den Schlüsselaustausch, symmetrisch ist schnell für grosse Datenmengen.'},
+ {t:'order', q:'Bring die Chain of Trust in die richtige Reihenfolge, von oben nach unten.', items:['Root CA','Intermediary CA','Host-Zertifikat'], e:'Der Browser prüft die Kette gegen seinen lokalen Certificate Store.'},
+ {t:'mc', q:'Womit beantragt man ein Zertifikat bei einer CA?', o:['Mit einem CSR (Certificate Signature Request)','Mit einer PEM-Rechnung','Mit `openssl s_client`','Mit dem privaten Schlüssel der CA'], a:0, e:'Die CA prüft danach, ob du die Domain kontrollierst: per HTTP-Challenge oder DNS-Eintrag.'},
+ {t:'mc', q:'Wann braucht man die DNS-Challenge statt der HTTP-Challenge?', o:['Für Wildcard-Zertifikate','Für jedes Zertifikat','Nur bei IPv6','Wenn Apache nicht läuft'], a:0, e:'Ein Wildcard wie `*.example.ch` lässt sich nur über einen DNS-Eintrag bestätigen.'},
+ {t:'match', q:'Welche Datei hat welche Aufgabe?', pairs:[['fullchain.pem','Wird vom Webserver ausgeliefert'],['privkey.pem','Privater Schlüssel, nur für den Webserver'],['cert.csr','Antrag an die CA']], e:'Zertifikate folgen dem X.509-Standard und liegen meist als Base64-codierte PEM-Dateien vor.'},
+ {t:'mc', q:'Wann lehnt der Browser ein Zertifikat ab?', o:['Wenn es ungültig, abgelaufen oder widerrufen ist','Wenn es länger als 1 KB ist','Wenn die Website kein PHP nutzt','Nie, Zertifikate werden nicht geprüft'], a:0, e:'Ausserdem muss die Kette bis zu einer vertrauenswürdigen Root CA führen.'}
+]},
+{id:'tls2', name:'TLS: Übung mit dehydrated', short:'TLS · Übung', qs:[
+ {t:'mc', q:'Warum verwendet die Übung `dehydrated` statt `certbot`?', o:['Es ist schlanker und portabler','Certbot kann keine Zertifikate holen','Dehydrated ist kostenpflichtig und deshalb besser','Weil certbot nur unter Windows läuft'], a:0, e:'Dehydrated läuft unter dem eigenen Benutzer `acme` ohne Shell.'},
+ {t:'mc', q:'Welche Challenge-Art wird in der Übung konfiguriert?', o:['`http-01` mit WELLKNOWN `/var/www/acme`','`dns-01` mit einem TXT-Eintrag','`tls-alpn-01`','Gar keine'], a:0, e:'Apache liefert `/.well-known/acme-challenge/` per Alias aus diesem Ordner aus.'},
+ {t:'order', q:'Bring die Schritte der Übung in die richtige Reihenfolge.', items:['dehydrated mit Benutzer `acme` einrichten','Alias für `/.well-known/acme-challenge/` in Apache','Mit `--register --accept-terms` registrieren','Zertifikat mit `dehydrated --cron` holen','`VirtualHost *:443` mit `SSLEngine on` anlegen','`a2enmod ssl` und Apache neu starten'], e:'Zuerst mit der Test-CA, danach mit der produktiven CA wiederholen.'},
+ {t:'mc', q:'Warum holt man zuerst ein Zertifikat von `letsencrypt-test`?', o:['Zum gefahrlosen Testen; erst danach auf die produktive CA wechseln','Weil es länger gültig ist','Weil der Browser es sofort vertraut','Weil die produktive CA kein HTTP-01 kann'], a:0, e:'Mit dem Testzertifikat zeigt der Browser noch eine Warnung. Danach CA auf `letsencrypt` umstellen.'},
+ {t:'match', q:'Ordne die Apache-Direktiven zu.', pairs:[['SSLEngine on','Schaltet TLS für diesen VirtualHost ein'],['SSLCertificateFile','Pfad zu fullchain.pem'],['SSLCertificateKeyFile','Pfad zu privkey.pem']], e:'Die Dateien liegen unter `/var/acme/certs/<domain>/`.'},
+ {t:'mc', q:'Warum laufen die Cronjobs über `systemd-cat -t acme`?', o:['Damit die Ausgabe im Journal landet (`journalctl -t acme`)','Damit sie schneller laufen','Damit root sie nicht sieht','Weil Cron sonst nicht startet'], a:0, e:'So lässt sich die Erneuerung live mit `journalctl -f -t acme` verfolgen.'},
+ {t:'mc', q:'Was ist bei den Zeiten der Cronjobs zu beachten?', o:['Cloud-VMs laufen oft in UTC, und die Erneuerung soll nicht zur vollen Stunde laufen','Cron kennt nur volle Stunden','Die Zeit ist egal, Cron läuft immer sofort','Cronjobs dürfen nur nachts laufen'], a:0, e:'Vorher die Systemzeit mit `date` prüfen.'}
+]},
+{id:'nc1', name:'Nextcloud: Grundlagen', short:'Nextcloud · Theorie', qs:[
+ {t:'match', q:'Ordne die Teile von Nextcloud Hub zu.', pairs:[['Files','Dateien speichern und teilen'],['Talk','Videokonferenzen'],['Groupware','Kalender, Kontakte, E-Mail'],['Office','Dokumente gemeinsam bearbeiten']], e:'Clients gibt es für Windows, macOS, Linux, Android und iOS.'},
+ {t:'mc', q:'Wie ist Nextcloud entstanden?', o:['2016 als Fork von ownCloud','2010 als Teil von Google Drive','Als Projekt von Microsoft','2020 aus Gaia-X'], a:0, e:'CTO Frank Karlitschek verliess ownCloud aus «moralischen Bedenken». 2020 kam Hub, 2021 die Mitarbeit an Gaia-X.'},
+ {t:'mc', q:'Unter welcher Lizenz steht Nextcloud?', o:['AGPL','BSD','Apache License 2.0','Proprietär'], a:0, e:'Die AGPL ist eine Share-alike-Lizenz wie GPL und MPL.'},
+ {t:'mc', q:'Was ist das «ASP-Schlupfloch»?', o:['Bei der GPL darf ein Anbieter veränderte Serversoftware betreiben, ohne die Änderungen zu veröffentlichen','Eine Sicherheitslücke in PHP','Ein Trick, um Lizenzkosten zu sparen','Ein Fehler in Apache'], a:0, e:'Die AGPL schliesst diese Lücke: Auch Dienstanbieter müssen ihre Änderungen veröffentlichen.'},
+ {t:'mc', q:'Welche dieser Lizenzen ist permissiv?', o:['BSD','GPL','AGPL','MPL'], a:0, e:'Permissiv: Apache, BSD. Share-alike: GPL, MPL, AGPL.'},
+ {t:'mc', q:'Welches Argument für Nextcloud nennt der Kurs?', o:['Europäisches Unternehmen, laut Kurs nicht dem CLOUD Act unterstellt','Nextcloud läuft nur in der Microsoft-Cloud','Nur mit Abo nutzbar','Keine Clients für Smartphones'], a:0, e:'Dazu: keine Lizenzkosten, Self-Hosting mit freier Standortwahl, anpassbar als Open Source.'},
+ {t:'mc', q:'Warum wählt eine Firma wie Nextcloud die AGPL?', o:['Vertrauen der Community, Transparenz und kein Lock-in','Damit niemand den Code sehen kann','Weil sie keine Lizenz braucht','Um Updates zu verhindern'], a:0, e:'Kunden können jederzeit zu einer selbst gehosteten Lösung wechseln.'}
+]},
+{id:'nc2', name:'Nextcloud: Übung', short:'Nextcloud · Übung', qs:[
+ {t:'type', q:'Mit welchem Befehl erzeugst du ein zufälliges Passwort für den DB-Benutzer nextcloud? (Länge z. B. 24)', acc:['openssl rand -base64'], prefix:true, hint:'openssl rand …', e:'Zum Beispiel `openssl rand -base64 24`.'},
+ {t:'match', q:'Was prüft welches Werkzeug beim Download?', pairs:[['sha256sum','Integrität: Datei ist unverändert'],['gpg','Herkunft: Datei stammt wirklich von Nextcloud']], e:'Für die Herkunft importiert man zuerst den PGP-Schlüssel von Nextcloud.'},
+ {t:'mc', q:'Wem muss der Ordner `nextcloud` unter `/var/www/` gehören?', o:['`www-data`','`root`','`nextcloud`','`acme`'], a:0, e:'Apache und PHP-FPM laufen als `www-data` und müssen dort schreiben können.'},
+ {t:'mc', q:'Nach der Installation zeigt der Browser «Fehler 500». Was tust du?', o:['Im Apache-Error-Log das fehlende PHP-Paket finden und mit apt installieren','Nextcloud neu herunterladen','Den Server neu installieren','Die Datenbank löschen'], a:0, e:'Wiederholen, bis die Startseite meldet, dass Nextcloud läuft.'},
+ {t:'type', q:'Mit welchem Befehl prüfst du die Apache-Konfiguration auf Fehler?', acc:['apache2ctl configtest'], hint:'apache2ctl …', e:'Bei `Syntax OK` kannst du Apache gefahrlos neu laden.'},
+ {t:'order', q:'Backup: richtige Reihenfolge?', items:['Maintenance-Modus mit `occ` einschalten','Datenbank mit `mysqldump --single-transaction` sichern','Datenverzeichnis mit `rsync -Aavx` kopieren','Maintenance-Modus ausschalten'], e:'Der Maintenance-Modus verhindert Änderungen während der Sicherung.'},
+ {t:'order', q:'Restore nach versehentlichem Löschen: richtige Reihenfolge?', items:['Maintenance-Modus einschalten','Datenbank löschen und neu erstellen','SQL-Dump importieren','`rsync` zuerst als Testlauf (dry-run)','`rsync` wirklich ausführen','Maintenance-Modus ausschalten und prüfen'], e:'Der Testlauf zeigt, was rsync ändern würde, bevor es passiert.'},
+ {t:'mc', q:'Warum schaltet man beim Backup den Maintenance-Modus ein?', o:['Damit niemand Daten ändert und das Backup konsistent ist','Damit das Backup verschlüsselt wird','Weil rsync sonst nicht startet','Damit die Website schneller ist'], a:0, e:'Datenbank und Dateien müssen zum selben Zeitpunkt passen.'}
+]}
+];
+
+// ---------- Zustand ----------
+let save = {stars:{}, best:0, total:0};
+try { const s = JSON.parse(localStorage.getItem('m346quest') || 'null'); if (s) save = Object.assign(save, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem('m346quest', JSON.stringify(save)); } catch (e) {} };
+
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = s => s.toLowerCase().trim().replace(/\s+/g, ' ').replace(/^sudo /, '').replace(/\.service\b/g, '');
+
+let run = null; // {level, qs, i, hearts, pts, streak, res[], exam}
+const play = document.getElementById('play');
+
+// ---------- Rack ----------
+function drawRack() {
+  const svg = document.getElementById('rack');
+  let h = '<rect x="6" y="6" width="348" height="548" rx="10" fill="#0a1d22"/>';
+  for (let y = 20; y < 545; y += 12) h += `<circle cx="20" cy="${y}" r="2" fill="#2c4a50"/><circle cx="340" cy="${y}" r="2" fill="#2c4a50"/>`;
+  LEVELS.forEach((L, i) => {
+    const y = 18 + i * 66, st = save.stars[L.id] || 0, tried = L.id in save.stars;
+    const led = st > 0 ? '#6fdcb7' : tried ? '#ffb84d' : '#3d5a60';
+    h += `<g class="unit" tabindex="0" role="listitem" aria-label="${L.name}, ${st} von 3 Sternen" data-i="${i}">
+      <rect class="face" x="30" y="${y}" width="300" height="58" rx="6" fill="#173a43" stroke="#2a5560"/>
+      <rect x="30" y="${y}" width="300" height="6" rx="3" fill="#ffffff14"/>
+      ${[0,1,2,3,4,5,6,7].map(k => `<rect x="${228 + k * 12}" y="${y + 36}" width="8" height="14" rx="1.5" fill="#0c2328"/>`).join('')}
+      <circle class="led" cx="46" cy="${y + 20}" r="5" fill="${led}"/>
+      <circle cx="46" cy="${y + 40}" r="3" fill="${st > 0 ? '#6fdcb7' : '#24414a'}"/>
+      <text x="62" y="${y + 25}" fill="#e4f4ef" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="15">${L.short}</text>
+      <text x="62" y="${y + 45}" fill="#9cbcbc" font-family="Inter,sans-serif" font-size="12">${L.qs.length} Fragen</text>
+      <text x="320" y="${y + 25}" text-anchor="end" fill="#ffb84d" font-size="15">${'★'.repeat(st)}<tspan fill="#3d5a60">${'★'.repeat(3 - st)}</tspan></text>
+    </g>`;
+  });
+  svg.innerHTML = h;
+  svg.querySelectorAll('.unit').forEach(g => {
+    const go = () => startLevel(+g.dataset.i);
+    g.addEventListener('click', go);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  document.getElementById('sStars').textContent = stars + '/24';
+  document.getElementById('sPts').textContent = save.total;
+}
+
+// ---------- Startbildschirm ----------
+function intro() {
+  run = null;
+  play.innerHTML = `<div class="intro pop">
+    <h2>Willkommen im Serverraum</h2>
+    <p>Wähle links einen Einschub. Jede Station hat 6–9 Fragen und <b>3 Leben</b>. Nach jeder Antwort siehst du eine kurze Erklärung.</p>
+    <ul>
+      <li><b>Auswahl:</b> eine richtige Antwort anklicken</li>
+      <li><b>Reihenfolge:</b> Schritte der Reihe nach antippen</li>
+      <li><b>Zuordnen:</b> links wählen, dann rechts das Passende</li>
+      <li><b>Befehl:</b> den Linux-Befehl eintippen (<code>sudo</code> darfst du weglassen)</li>
+    </ul>
+    <p>Punkte: 10 pro richtige Antwort, dazu ein Bonus für Serien. Sterne: 3 ohne Fehler, 2 mit einem, 1 mit zwei Fehlern.</p>
+    <div class="act"><button class="go" id="first">Mit systemd beginnen</button></div>
+  </div>`;
+  document.getElementById('first').onclick = () => startLevel(0);
+}
+
+function startLevel(i) {
+  const L = LEVELS[i];
+  run = {level: L, qs: L.qs.map(q => q), i: 0, hearts: 3, pts: 0, streak: 0, res: [], exam: false};
+  renderQ(); toPlay();
+}
+const toPlay = () => { if (window.innerWidth < 860) play.scrollIntoView({behavior: 'smooth', block: 'start'}); };
+function startExam() {
+  const all = LEVELS.flatMap(L => L.qs.map(q => Object.assign({src: L.short}, q)));
+  run = {level: {name: 'Prüfungsmodus', id: 'exam'}, qs: shuffle(all).slice(0, 15), i: 0, hearts: Infinity, pts: 0, streak: 0, res: [], exam: true};
+  renderQ(); toPlay();
+}
+
+// ---------- Frage anzeigen ----------
+function renderQ() {
+  const q = run.qs[run.i];
+  const kinds = {mc: 'Auswahl', order: 'Reihenfolge', match: 'Zuordnen', type: 'Befehl eintippen'};
+  const dots = run.qs.map((_, k) => `<i class="${k < run.res.length ? (run.res[k] ? 'ok' : 'bad') : k === run.i ? 'now' : ''}"></i>`).join('');
+  let body = '';
+  run.state = {};
+  if (q.t === 'mc') {
+    run.state.opts = shuffle(q.o.map((t, k) => ({t, ok: k === q.a})));
+    body = `<div class="opts">${run.state.opts.map((o, k) => `<button class="opt" data-k="${k}">${C(o.t)}</button>`).join('')}</div>`;
+  } else if (q.t === 'order') {
+    run.state.pool = shuffle(q.items.map((t, k) => ({t, k}))); run.state.seq = [];
+    body = `<div class="cols"><div><div class="lbl">Verfügbar</div><div class="opts" id="pool"></div></div><div class="seq"><div class="lbl">Deine Reihenfolge</div><div class="opts" id="seq"></div></div></div>`;
+  } else if (q.t === 'match') {
+    run.state.right = shuffle(q.pairs.map((p, k) => ({t: p[1], k}))); run.state.map = {}; run.state.sel = null;
+    body = `<div class="cols"><div><div class="lbl">Begriff</div><div class="opts" id="ml"></div></div><div><div class="lbl">Bedeutung</div><div class="opts" id="mr"></div></div></div>`;
+  } else {
+    body = `<div class="typ"><input id="cmd" autocomplete="off" spellcheck="false" placeholder="${C(q.hint || '')}" aria-label="Befehl"></div>`;
+  }
+  play.innerHTML = `<div class="pop">
+    <div class="bar"><h2>${C(run.level.name)}</h2>
+      <div class="hearts" aria-label="Leben">${run.exam ? `<span style="font-size:15px;color:var(--mut)">${C(q.src)}</span>` : '♥'.repeat(run.hearts) + '<span style="opacity:.25">' + '♥'.repeat(3 - run.hearts) + '</span>'}</div></div>
+    <div class="dots">${dots}</div>
+    <div class="kind">Frage ${run.i + 1} von ${run.qs.length} · ${kinds[q.t]}</div>
+    <p class="q">${C(q.q)}</p>
+    ${body}
+    <div class="act"><button class="go" id="check" ${q.t === 'mc' ? 'disabled' : q.t === 'type' ? '' : 'disabled'}>Prüfen</button>
+      ${q.t === 'order' ? '<button class="ghost" id="reset">Zurücksetzen</button>' : ''}
+      <button class="ghost" id="quit">Zum Rack</button></div>
+    <div id="fb"></div></div>`;
+  document.getElementById('quit').onclick = () => { drawRack(); intro(); };
+  const check = document.getElementById('check');
+  check.onclick = evaluate;
+  if (q.t === 'mc') {
+    play.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      play.querySelectorAll('.opt').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel'); run.state.pick = +b.dataset.k; check.disabled = false;
+    });
+  }
+  if (q.t === 'order') { drawOrder(); document.getElementById('reset').onclick = () => { run.state.pool = run.state.pool.concat(run.state.seq); run.state.seq = []; drawOrder(); }; }
+  if (q.t === 'match') drawMatch();
+  if (q.t === 'type') { const inp = document.getElementById('cmd'); inp.focus(); inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !run.done) evaluate(); }); }
+  run.done = false;
+}
+
+function drawOrder() {
+  const s = run.state;
+  document.getElementById('pool').innerHTML = s.pool.map((o, k) => `<button class="opt" data-k="${k}">${C(o.t)}</button>`).join('') || '<div class="lbl">Alles eingereiht.</div>';
+  document.getElementById('seq').innerHTML = s.seq.map((o, k) => `<button class="opt" data-k="${k}"><b>${k + 1}.</b>${C(o.t)}</button>`).join('') || '<div class="lbl">Tippe links auf den ersten Schritt.</div>';
+  document.querySelectorAll('#pool .opt').forEach(b => b.onclick = () => { s.seq.push(s.pool.splice(+b.dataset.k, 1)[0]); drawOrder(); });
+  document.querySelectorAll('#seq .opt').forEach(b => b.onclick = () => { if (run.done) return; s.pool.push(s.seq.splice(+b.dataset.k, 1)[0]); drawOrder(); });
+  document.getElementById('check').disabled = s.pool.length > 0;
+}
+
+function drawMatch() {
+  const q = run.qs[run.i], s = run.state;
+  const used = Object.values(s.map);
+  document.getElementById('ml').innerHTML = q.pairs.map((p, k) => `<button class="opt pair ${s.sel === k ? 'sel' : ''}" data-k="${k}">${C(p[0])}${k in s.map ? `<small>→ ${C(q.pairs[s.map[k]][1])}</small>` : ''}</button>`).join('');
+  document.getElementById('mr').innerHTML = s.right.map(r => `<button class="opt" data-k="${r.k}" ${used.includes(r.k) ? 'style="opacity:.4"' : ''}>${C(r.t)}</button>`).join('');
+  document.querySelectorAll('#ml .opt').forEach(b => b.onclick = () => { if (run.done) return; s.sel = +b.dataset.k; drawMatch(); });
+  document.querySelectorAll('#mr .opt').forEach(b => b.onclick = () => {
+    if (run.done || s.sel === null) return;
+    const r = +b.dataset.k;
+    for (const l in s.map) if (s.map[l] === r) delete s.map[l];
+    s.map[s.sel] = r;
+    const next = q.pairs.findIndex((_, k) => !(k in s.map));
+    s.sel = next === -1 ? null : next;
+    drawMatch();
+  });
+  if (s.sel === null && Object.keys(s.map).length === 0) { s.sel = 0; drawMatch(); return; }
+  document.getElementById('check').disabled = Object.keys(s.map).length < q.pairs.length;
+}
+
+// ---------- Auswerten ----------
+function evaluate() {
+  if (run.done) return;
+  const q = run.qs[run.i], s = run.state;
+  let ok = false, solution = '';
+  if (q.t === 'mc') {
+    ok = s.opts[s.pick].ok;
+    play.querySelectorAll('.opt').forEach(b => { b.disabled = true; const o = s.opts[+b.dataset.k]; if (o.ok) b.classList.add('right'); else if (+b.dataset.k === s.pick) b.classList.add('wrong'); });
+  } else if (q.t === 'order') {
+    ok = s.seq.every((o, k) => o.k === k);
+    document.querySelectorAll('#seq .opt').forEach((b, k) => b.classList.add(s.seq[k].k === k ? 'right' : 'wrong'));
+    if (!ok) solution = 'Richtig wäre: ' + q.items.map((t, k) => (k + 1) + '. ' + t).join(' → ');
+  } else if (q.t === 'match') {
+    ok = q.pairs.every((_, k) => s.map[k] === k);
+    document.querySelectorAll('#ml .opt').forEach(b => { const k = +b.dataset.k; b.classList.add(s.map[k] === k ? 'right' : 'wrong'); b.classList.remove('sel'); });
+    if (!ok) solution = 'Richtig wäre: ' + q.pairs.map(p => p[0] + ' → ' + p[1]).join(' · ');
+  } else {
+    const inp = document.getElementById('cmd'), v = norm(inp.value);
+    if (!v) return;
+    ok = q.acc.some(a => q.prefix ? v.startsWith(norm(a)) : v === norm(a));
+    inp.disabled = true; inp.style.borderColor = ok ? 'var(--mint)' : 'var(--tom)';
+    if (!ok) solution = 'Richtig wäre: `' + q.acc[0] + (q.prefix ? ' 24' : '') + '`';
+  }
+  run.done = true;
+  run.res.push(ok);
+  let gain = 0;
+  if (ok) { run.streak++; gain = 10 + Math.min(run.streak - 1, 5) * 2; run.pts += gain; }
+  else { run.streak = 0; if (!run.exam) run.hearts--; }
+  const last = run.i === run.qs.length - 1 || run.hearts <= 0;
+  document.getElementById('fb').innerHTML = `<div class="fb ${ok ? '' : 'no'} pop">
+    <h3>${ok ? `Richtig! +${gain} Punkte${run.streak > 1 ? ` (Serie ×${run.streak})` : ''}` : run.hearts <= 0 ? 'Falsch – keine Leben mehr' : 'Leider falsch'}</h3>
+    ${solution ? `<p>${C(solution)}</p>` : ''}<p>${C(q.e)}</p></div>`;
+  const check = document.getElementById('check');
+  check.textContent = last ? 'Auswertung' : 'Weiter';
+  check.disabled = false;
+  check.onclick = () => { if (last) finish(); else { run.i++; renderQ(); } };
+  check.focus();
+  document.querySelector('.hearts').innerHTML = run.exam ? document.querySelector('.hearts').innerHTML : '♥'.repeat(Math.max(run.hearts, 0)) + '<span style="opacity:.25">' + '♥'.repeat(3 - Math.max(run.hearts, 0)) + '</span>';
+}
+
+function finish() {
+  const right = run.res.filter(Boolean).length, wrong = run.res.length - right;
+  save.total += run.pts;
+  let head, big, txt;
+  if (run.exam) {
+    const pct = Math.round(right / run.qs.length * 100);
+    const note = Math.round((right / run.qs.length * 5 + 1) * 10) / 10;
+    save.best = Math.max(save.best, pct);
+    head = 'Prüfung beendet'; big = pct + '%';
+    txt = `${right} von ${run.qs.length} richtig · lineare Schätznote ${note.toFixed(1)} · bisher bestes Ergebnis ${save.best}%`;
+  } else if (run.hearts <= 0) {
+    head = 'Einschub abgestürzt'; big = '☆☆☆';
+    txt = `${right} richtig, ${wrong} falsch. Lies die Erklärungen nochmals und starte die Station neu.`;
+    if (!(run.level.id in save.stars)) save.stars[run.level.id] = 0;
+  } else {
+    const st = 3 - wrong;
+    save.stars[run.level.id] = Math.max(save.stars[run.level.id] || 0, st);
+    head = 'Einschub läuft!'; big = '★'.repeat(st) + '☆'.repeat(3 - st);
+    txt = `${right} von ${run.qs.length} richtig · ${run.pts} Punkte`;
+  }
+  persist(); drawRack();
+  const idx = LEVELS.indexOf(run.level), next = LEVELS[idx + 1];
+  play.innerHTML = `<div class="res pop"><h2>${head}</h2><div class="big">${big}</div><p>${txt}</p>
+    <div class="act"><button class="go" id="again">${run.exam ? 'Neue Prüfung' : 'Nochmals spielen'}</button>
+    ${!run.exam && next && run.hearts > 0 ? `<button class="go" id="next">Weiter: ${C(next.short)}</button>` : ''}
+    <button class="ghost" id="back">Zum Rack</button></div></div>`;
+  const exam = run.exam;
+  document.getElementById('again').onclick = () => exam ? startExam() : startLevel(idx);
+  document.getElementById('back').onclick = intro;
+  const n = document.getElementById('next'); if (n) n.onclick = () => startLevel(idx + 1);
+}
+
+document.getElementById('examBtn').onclick = startExam;
+drawRack(); intro();
+}
+</script>
+</body>
+</html>
